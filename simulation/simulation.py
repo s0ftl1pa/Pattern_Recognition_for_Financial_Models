@@ -104,6 +104,7 @@ class VAR:
         self.rng = np.random.RandomState(self.seed)
 
         self.noise_scale = 1.0  # control SNR
+        self.signal_scale = 1.0
 
     def fit(self, df):
         eN, eD = self._fit_var(df)
@@ -147,8 +148,8 @@ class VAR:
         mD = self.muD
 
         for i in range(1, self.p+1):
-            mN += self.pi_listN[i-1, 0] * rN_prev[-i] + self.pi_listN[i-1, 1] * rD_prev[-i]
-            mD += self.pi_listD[i-1, 0] * rN_prev[-i] + self.pi_listD[i-1, 1] * rD_prev[-i]
+            mN += (self.pi_listN[i-1, 0] * rN_prev[-i] + self.pi_listN[i-1, 1] * rD_prev[-i]) * self.signal_scale
+            mD += (self.pi_listD[i-1, 0] * rN_prev[-i] + self.pi_listD[i-1, 1] * rD_prev[-i]) * self.signal_scale
 
         # overnight
         rN = self.rng.normal(loc=mN, scale=self.sigmaN * self.noise_scale)
@@ -169,7 +170,7 @@ class VAR:
 
         return O, H, L, C, rN, rD
 
-    def simulate(self, n_days, init_price):
+    def simulate(self, n_days, init_price, date=True):
         p = self.p
 
         assert len(init_price) > p, "not enough observations for initialization"
@@ -186,7 +187,7 @@ class VAR:
             rN_prev[:p-1], rD_prev[:p-1] = rN_prev[1:], rD_prev[1:]
             rN_prev[p-1], rD_prev[p-1] = rN, rD
 
-        index = pd.bdate_range(start_date, periods=1 + n_days, freq='B')
+        index = pd.bdate_range(start_date, periods=1 + n_days, freq='B') if date else None
 
         return pd.DataFrame(rows, columns=['open', 'high', 'low', 'close'], index=index)
 
@@ -224,8 +225,8 @@ class VAR_GARCH(VAR):
         gpN, gpD = self.garchN, self.garchD
 
         for i in range(1, self.p+1):
-            mN += self.pi_listN[i-1, 0] * rN_prev[-i] + self.pi_listN[i-1, 1] * rD_prev[-i]
-            mD += self.pi_listD[i-1, 0] * rN_prev[-i] + self.pi_listD[i-1, 1] * rD_prev[-i]
+            mN += (self.pi_listN[i-1, 0] * rN_prev[-i] + self.pi_listN[i-1, 1] * rD_prev[-i]) * self.signal_scale
+            mD += (self.pi_listD[i-1, 0] * rN_prev[-i] + self.pi_listD[i-1, 1] * rD_prev[-i]) * self.signal_scale
 
         # overnight
         hN_t = (gpN['omega'] +

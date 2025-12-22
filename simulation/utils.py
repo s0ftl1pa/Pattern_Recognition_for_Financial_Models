@@ -178,7 +178,7 @@ def inv_FB_ZA(u, z, a, tol=1e-10, max_iter=1000):
 
 
 # function for analysis and visualization
-def plot_price_path(model, params, n_row=2, n_col=2, scaling=False, seed=None):
+def plot_price_path(model, params, n_row=2, n_col=2, scaling_bound=None, scaling=False, seed=None):
     if seed is not None:
         model.reset_state(seed)
 
@@ -192,13 +192,17 @@ def plot_price_path(model, params, n_row=2, n_col=2, scaling=False, seed=None):
 
     fig, axes = plt.subplots(n_row, n_col, figsize=(n_col * 4, n_row * 3), tight_layout=True)
     axes = axes.flatten()
-    fig.suptitle(f'Sim Paths by {model.name}')
+    fig.suptitle(f'Sim Paths by {model.name} (lambda={model.signal_scale}, c={model.noise_scale})')
 
     for i in range(n_row * n_col):
         ax = axes[i]
+        ax.grid()
         if scaling:
             ax.set_ylim(bottom=pmin-20, top=pmax+20)
+        elif scaling_bound:
+            ax.set_ylim(bottom=scaling_bound[0], top=scaling_bound[1])
         mpf.plot(paths[i], type='candle', ax=ax, style='yahoo')
+
     plt.show()
 
 
@@ -227,15 +231,21 @@ def plot_rt_dist(model, params, real_data, n_sims=10000):
 
 
 
-def acf_plot(path, title, lags=10):
-    fig, ax = plt.subplots(nrows=2, ncols=2)
-    plt.suptitle(title)
-    plot_acf(path['r_daily'], lags=lags, ax=ax[0, 0], title='Daily Return')
-    plot_acf(path['r_overnight'], lags=lags, ax=ax[0, 1], title='Overnight Return')
-    plot_acf(path['r_intraday'], lags=lags, ax=ax[1, 0], title='Intraday Return')
-    plt.delaxes(ax[1, 1])
-    plt.tight_layout()
-    plt.show()
+def acf_plot(path, title, lags=10, single_pic=False):
+    if not single_pic:
+        fig, ax = plt.subplots(nrows=2, ncols=2)
+        plt.suptitle(title)
+        plot_acf(path['r_daily'].dropna(), lags=lags, ax=ax[0, 0], title='Daily Return')
+        plot_acf(path['r_overnight'].dropna(), lags=lags, ax=ax[0, 1], title='Overnight Return')
+        plot_acf(path['r_intraday'].dropna(), lags=lags, ax=ax[1, 0], title='Intraday Return')
+        plt.delaxes(ax[1, 1])
+        plt.tight_layout()
+        plt.show()
+    else:
+        fig, ax = plt.subplots(nrows=1, ncols=1)
+        plt.suptitle(title)
+        plot_acf(path['r_daily'].dropna(), lags=lags, ax=ax,title='Daily Return')
+        plt.show()
 
 
 
@@ -286,8 +296,16 @@ def flatten_var_garch_params(var_params, gN, gD, p):
     return flat
 
 
-
-
+def cal_theta_dist(model, params, n_sims=100000, window=30):
+    params['n_days'] = n_sims
+    path = model.simulate(**params, date=False)
+    m = path['low'].rolling(window=window).min()
+    M = path['high'].rolling(window=window).max()
+    theta = M/m - 1
+    plt.hist(theta, bins=50)
+    # plt.title('Empirical Distribution of theta')
+    plt.show()
+    return theta
 
 
 
